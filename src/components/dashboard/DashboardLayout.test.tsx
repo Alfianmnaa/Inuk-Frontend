@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from '../../context/AuthContext';
@@ -118,7 +118,7 @@ describe('DashboardLayout', () => {
       await user.click(logoutButton);
 
       // Check that navigate was called with '/'
-      expect(mockNavigate).toHaveBeenCalledWith('/');
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/'));
     });
 
     it('sidebar toggle button is present', () => {
