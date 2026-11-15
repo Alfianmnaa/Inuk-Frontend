@@ -112,8 +112,9 @@ describe('DashboardLayout', () => {
         </BrowserRouter>
       );
 
-      // Find and click logout button
-      const logoutButton = screen.getByRole('button', { name: /logout/i });
+      // Open the user menu, then click the logout action
+      await user.click(screen.getByRole('button', { name: /menu pengguna/i }));
+      const logoutButton = screen.getByRole('button', { name: /keluar/i });
       await user.click(logoutButton);
 
       // Check that navigate was called with '/'

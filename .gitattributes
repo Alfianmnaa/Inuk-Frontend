@@ -1,0 +1,7 @@
+# Keep scripts, container config and env templates on LF so they work inside
+# Linux containers regardless of the host OS.
+*.sh text eol=lf
+Dockerfile* text eol=lf
+compose*.yml text eol=lf
+compose*.yaml text eol=lf
+.env* text eol=lf

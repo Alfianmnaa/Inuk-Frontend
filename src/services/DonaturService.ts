@@ -65,7 +65,7 @@ export const getDonaturList = async (
       getAuthHeaders(token),
     );
 
-    let data = response.data;
+    let data = response.data ?? [];
 
     // Filter sisi klien berdasarkan searchTerm (nama atau kaleng)
     if (searchTerm) {

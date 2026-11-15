@@ -171,6 +171,7 @@ const DashboardLayout: React.FC<{ children: React.ReactNode; activeLink: string;
             <button
               onClick={() => setIsDropdownOpen(!isDropdownOpen)}
               className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-gray-100 transition-colors"
+              aria-label="Menu pengguna"
             >
               <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
                 <User size={16} className="text-primary" />

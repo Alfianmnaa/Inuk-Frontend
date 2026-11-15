@@ -9,6 +9,7 @@ import Pagination from "./ui/Pagination";
 import AddressSelector, { type AddressSelection } from "./AddressSelector";
 import AdminVillagePicker from "./ui/AdminVillagePicker";
 import AddTransactionModal from "./ui/AddTransactionModal";
+import MassDonationModal from "./ui/MassDonationModal";
 import BendaharaModal from "./ui/BendaharaModal";
 import { getDonations, getDonationsExtract, type TransactionAPI, type DonationsResponse, type DonationsFilter, updateDonation, deleteDonation, type UpdateDonationRequest } from "../../services/DonationService";
 import { useAuth } from "../../context/AuthContext";
@@ -54,6 +55,7 @@ const TransaksiDonasi: React.FC = () => {
   const [transactionsData, setTransactionsData] = useState<DonationsResponse>({ total_page: 1, current_page: 1, has_next_page: false, result: [] });
   const [isLoading, setIsLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isMassModalOpen, setIsMassModalOpen] = useState(false);
   const [isBendaharaModalOpen, setIsBendaharaModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -109,16 +111,17 @@ const TransaksiDonasi: React.FC = () => {
     });
   }, [token, userRole]);
 
-  const fetchTransactions = async (page: number) => {
-    if (!token) return;
-    if (isRegionEnforcementLoading) return;
+  const fetchTransactions = async (page: number, options?: { silent?: boolean }): Promise<DonationsResponse | null> => {
+    if (!token) return null;
+    if (isRegionEnforcementLoading) return null;
 
     if ((userRole === "user" || userRole === "admin") && userRegionFilter.province === "NONE") {
-      setTransactionsData({ total_page: 0, current_page: 1, has_next_page: false, result: [] });
-      return;
+      const emptyResponse: DonationsResponse = { total_page: 0, current_page: 1, has_next_page: false, result: [] };
+      setTransactionsData(emptyResponse);
+      return emptyResponse;
     }
 
-    setIsLoading(true);
+    if (!options?.silent) setIsLoading(true);
     setCurrentPage(page);
 
     const getRfc3339 = (dateStr: string, isEnd: boolean) => {
@@ -173,17 +176,21 @@ const TransaksiDonasi: React.FC = () => {
     try {
       const data = await getDonations(token, enforcedFilters);
 
-      const formattedResults: Transaction[] = data.result.map((t) => ({
+      const rows = data.result ?? [];
+      const formattedResults: Transaction[] = rows.map((t) => ({
         ...t,
         tanggalFormatted: new Date(t.date_time).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }),
       }));
 
-      setTransactionsData({ ...data, result: formattedResults });
+      const nextData: DonationsResponse = { ...data, result: formattedResults };
+      setTransactionsData(nextData);
+      return nextData;
     } catch (error: any) {
       toast.error("Gagal memuat data transaksi.");
       console.error("Fetch Transactions Error:", error.response?.data || error);
+      return null;
     } finally {
-      setIsLoading(false);
+      if (!options?.silent) setIsLoading(false);
     }
   };
 
@@ -215,8 +222,19 @@ const TransaksiDonasi: React.FC = () => {
     try {
       await deleteDonation(token, id);
       toast.success("Transaksi berhasil dihapus!");
-      fetchTransactions(currentPage);
       setIsDeleteModalOpen(false);
+
+      // Remove the row immediately so the table never shows stale data while
+      // the background refetch runs.
+      setTransactionsData((prev) => ({
+        ...prev,
+        result: prev.result.filter((transaction) => transaction.id !== id),
+      }));
+
+      const refreshed = await fetchTransactions(currentPage, { silent: true });
+      if (refreshed && refreshed.result.length === 0 && currentPage > 1) {
+        await fetchTransactions(currentPage - 1, { silent: true });
+      }
     } catch (error: any) {
       toast.error(`Gagal menghapus transaksi: ${error.response?.data?.message || error.message}`);
       throw error;
@@ -322,6 +340,8 @@ const TransaksiDonasi: React.FC = () => {
       <motion.div initial="hidden" animate="visible" variants={{ visible: { transition: { staggerChildren: 0.1 } } }} className="space-y-6">
         <AddTransactionModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSuccess={() => fetchTransactions(1)} />
 
+        <MassDonationModal isOpen={isMassModalOpen} onClose={() => setIsMassModalOpen(false)} onSuccess={() => fetchTransactions(1)} />
+
         <BendaharaModal
           isOpen={isBendaharaModalOpen}
           onClose={() => setIsBendaharaModalOpen(false)}
@@ -397,14 +417,26 @@ const TransaksiDonasi: React.FC = () => {
               </motion.button>
 
               {isUserRole && !isUserBlocked && (
-                <motion.button
-                  onClick={handleAddTransactionClick}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="bg-primary text-white font-bold py-2 px-4 rounded-lg text-sm flex items-center hover:bg-green-700 transition-colors mb-2"
+                <>
+                  <motion.button
+                    onClick={() => setIsMassModalOpen(true)}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className="bg-emerald-600 text-white font-bold py-2 px-4 rounded-lg text-sm flex items-center hover:bg-emerald-700 transition-colors mb-2"
+                    title="Import banyak donasi sekaligus dari file Excel"
                   >
-                    <FaPlus className="mr-2" /> Tambah Transaksi
+                    <FaFileExcel className="mr-2" /> Import Massal
                   </motion.button>
+
+                  <motion.button
+                    onClick={handleAddTransactionClick}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className="bg-primary text-white font-bold py-2 px-4 rounded-lg text-sm flex items-center hover:bg-green-700 transition-colors mb-2"
+                    >
+                      <FaPlus className="mr-2" /> Tambah Transaksi
+                    </motion.button>
+                </>
                 )}
               </div>
           </div>

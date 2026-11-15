@@ -4,6 +4,8 @@ import toast from "react-hot-toast";
 import "./index.css";
 import App from "./App.tsx";
 import { AuthProvider } from "./context/AuthContext.tsx";
+import ErrorBoundary from "./components/ErrorBoundary.tsx";
+import { RegistryProvider } from "@effect/atom-react";
 import { registerSW } from "virtual:pwa-register";
 
 // TEMPORARY: Force unregister old service worker
@@ -118,8 +120,12 @@ const updateSW = registerSW({
 // Render your React app
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AuthProvider>
-      <App />
-    </AuthProvider>
+    <ErrorBoundary>
+      <RegistryProvider>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </RegistryProvider>
+    </ErrorBoundary>
   </StrictMode>
 );

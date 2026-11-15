@@ -315,6 +315,23 @@ describe('DonationService', () => {
         expect(error.response?.status).toBe(400);
       }
     });
+
+    it('should normalize a null result to an empty array', async () => {
+      server.use(
+        http.get('*/donations', () =>
+          HttpResponse.json({
+            total_page: 0,
+            current_page: 1,
+            has_next_page: false,
+            result: null,
+          })
+        )
+      );
+
+      const response = await getDonations(validToken, { page: 1 });
+
+      expect(response.result).toEqual([]);
+    });
   });
 
   describe('createDonation', () => {
@@ -378,6 +395,23 @@ describe('DonationService', () => {
       const response = await getDonationRecap('Kecamatan 1', 'Desa 1', 2025, 1);
 
       expect(response).toBeDefined();
+    });
+
+    it('should normalize null recap arrays to empty arrays', async () => {
+      server.use(
+        http.get('*/donations-recap', () =>
+          HttpResponse.json({
+            name: '',
+            total_donor: 0,
+            total_donation: 0,
+            kecamatan: null,
+          })
+        )
+      );
+
+      const response = await getDonationRecap();
+
+      expect(response.kecamatan).toEqual([]);
     });
   });
 

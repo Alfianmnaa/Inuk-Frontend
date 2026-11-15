@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+const atomState = vi.hoisted(() => ({
+  result: { _tag: "Success", value: [] as unknown[] } as any,
+}));
+
+const mockNavigate = vi.hoisted(() => vi.fn());
+
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: () => atomState.result,
+  useAtomRefresh: () => vi.fn(),
+  useAtomSet: () => vi.fn(),
+}));
+
+vi.mock("effect/reactivity", () => ({
+  AsyncResult: {
+    isSuccess: (result: any) => result?._tag === "Success",
+    isFailure: (result: any) => result?._tag === "Failure",
+  },
+}));
+
+vi.mock("../../../atoms/massDonationAtoms", () => ({
+  donorListAtom: () => ({}),
+  importDonationsAtom: () => ({}),
+}));
+
+vi.mock("../../../context/AuthContext", () => ({
+  useAuth: () => ({ token: "test-token" }),
+}));
+
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => mockNavigate,
+}));
+
+vi.mock("../../../utils/massDonationTemplate", () => ({
+  downloadMassDonationTemplate: vi.fn(),
+}));
+
+vi.mock("../../../utils/massDonationParse", () => ({
+  parseMassDonationFile: vi.fn(),
+  toImportRows: vi.fn(),
+}));
+
+import MassDonationModal from "./MassDonationModal";
+
+describe("MassDonationModal", () => {
+  beforeEach(() => {
+    atomState.result = { _tag: "Success", value: [] };
+    mockNavigate.mockClear();
+  });
+
+  it("shows a usable empty state when there are no donors", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    render(
+      <MassDonationModal isOpen onClose={onClose} onSuccess={vi.fn()} />
+    );
+
+    expect(screen.getByText("Belum ada donatur")).toBeInTheDocument();
+    expect(screen.queryByText("1. Unduh template")).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /tambah donatur/i })
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      "/dashboard/donatur-management"
+    );
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows a retry action when the donor list fails to load", () => {
+    atomState.result = { _tag: "Failure", error: new Error("network") };
+
+    render(
+      <MassDonationModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />
+    );
+
+    expect(
+      screen.getByText(/gagal memuat daftar donatur/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /coba lagi/i })
+    ).toBeInTheDocument();
+  });
+});

@@ -83,7 +83,10 @@ export const getDonations = async (token: string, filters: DonationsFilter): Pro
     params: filters,
     ...getAuthHeaders(token),
   });
-  return response.data;
+  return {
+    ...response.data,
+    result: response.data?.result ?? [],
+  };
 };
 
 // REMOVED: GET /donation/methods
@@ -127,8 +130,19 @@ export const getDonationRecap = async (subdistrict?: string, village?: string, y
     const response = await axios.get(`${VITE_API_URL}/donations-recap`, {
       params,
     });
-    
-    return response.data;
+
+    const data = response.data as DonationDataRecap | null;
+    if (!data) {
+      return { name: "", total_donor: 0, total_donation: 0, kecamatan: [] };
+    }
+
+    return {
+      ...data,
+      kecamatan: (data.kecamatan ?? []).map((kecamatan) => ({
+        ...kecamatan,
+        desa_kelurahan: kecamatan.desa_kelurahan ?? [],
+      })),
+    };
   } catch (error) {
     console.error("Failed to fetch donation recap:", error);
     throw new Error("Unable to fetch donation recap data.");
@@ -155,7 +169,7 @@ export const getDonationRecapYears = async (): Promise<number[]> => {
     const response = await axios.get<DonationRecapYearsResponse>(
       `${VITE_API_URL}/donations-recap/year`
     );
-    return response.data.years;
+    return response.data?.years ?? [];
   } catch (error) {
     console.error("Failed to fetch available years:", error);
     throw new Error("Gagal mengambil data tahun yang tersedia. Silakan coba lagi.");
@@ -176,7 +190,7 @@ export const getDonationRecapMonths = async (year: number): Promise<number[]> =>
         params: { year },
       }
     );
-    return response.data.months;
+    return response.data?.months ?? [];
   } catch (error) {
     console.error(`Failed to fetch available months for year ${year}:`, error);
     throw new Error(`Gagal mengambil data bulan yang tersedia untuk tahun ${year}. Silakan coba lagi.`);

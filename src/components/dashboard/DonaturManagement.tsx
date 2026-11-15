@@ -90,11 +90,6 @@ const DonaturManagement: React.FC = () => {
     setIsLoading(true);
     try {
       const data = await getDonaturList(token, searchTerm);
-      if (data === null) {
-        toast.error("Gagal memuat data donatur. Silakan coba lagi.");
-        setDonaturListAPI([]);
-        return;
-      }
       setDonaturListAPI(data);
     } catch (error: any) {
       toast.error(error.message || "Gagal memuat data donatur.");

@@ -56,6 +56,11 @@ up-dev:
 	@echo "✅ $(SERVICE_NAME) (DEV) started successfully!"
 	@echo "🌐 Available at (DEV): $(DEV_URL)"
 
+restart-dev:
+	@echo "♻️  Restarting $(SERVICE_NAME) (DEV) (re-checks package-lock.json)..."
+	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) restart
+	@echo "✅ $(SERVICE_NAME) (DEV) restarted!"
+
 up-build-dev:
 	@echo "🔄 Building & starting $(SERVICE_NAME) (DEV) (with cache)..."
 	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) up -d --build
@@ -66,9 +71,16 @@ rebuild-dev:
 	@echo "🧱 Rebuilding $(SERVICE_NAME) (DEV) from scratch (no cache)..."
 	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) build --no-cache
 	@echo "🚀 Starting $(SERVICE_NAME) (DEV)..."
-	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) up -d
+	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) up -d --force-recreate
 	@echo "✅ $(SERVICE_NAME) (DEV) rebuilt & started!"
 	@echo "🌐 Available at (DEV): $(DEV_URL)"
+
+reset-dev-deps:
+	@echo "🧹 Removing dev node_modules volume..."
+	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) down -v
+	@echo "🚀 Starting $(SERVICE_NAME) (DEV) (dependencies will be reinstalled)..."
+	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) up -d
+	@echo "✅ $(SERVICE_NAME) (DEV) dependencies reset!"
 
 down-dev:
 	@echo "🛑 Stopping $(SERVICE_NAME) (DEV)..."
@@ -96,15 +108,21 @@ logs-dev:
 
 up-staging:
 	@echo "🚀 Starting $(SERVICE_NAME) (STAGING)..."
-	docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) up -d
+	docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) up -d --wait --wait-timeout 60
 	@echo "✅ $(SERVICE_NAME) (STAGING) started successfully!"
+	@echo "🌐 Available at (STAGING): $(STAGING_URL)"
+
+up-build-staging:
+	@echo "🔄 Building & starting $(SERVICE_NAME) (STAGING) (with cache)..."
+	docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) up -d --build --wait --wait-timeout 60
+	@echo "✅ $(SERVICE_NAME) (STAGING) built & started!"
 	@echo "🌐 Available at (STAGING): $(STAGING_URL)"
 
 rebuild-staging:
 	@echo "🧱 Rebuilding $(SERVICE_NAME) (STAGING) from scratch (no cache)..."
 	docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) build --no-cache
 	@echo "🚀 Starting $(SERVICE_NAME) (STAGING)..."
-	docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) up -d
+	docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) up -d --force-recreate --wait --wait-timeout 60
 	@echo "✅ $(SERVICE_NAME) (STAGING) rebuilt & started!"
 	@echo "🌐 Available at (STAGING): $(STAGING_URL)"
 
@@ -134,15 +152,21 @@ logs-staging:
 
 up-prod:
 	@echo "🚀 Starting $(SERVICE_NAME) (PROD)..."
-	docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) up -d
+	docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) up -d --wait --wait-timeout 60
 	@echo "✅ $(SERVICE_NAME) (PROD) started successfully!"
+	@echo "🌐 Available at (PROD): $(PROD_URL)"
+
+up-build-prod:
+	@echo "🔄 Building & starting $(SERVICE_NAME) (PROD) (with cache)..."
+	docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) up -d --build --wait --wait-timeout 60
+	@echo "✅ $(SERVICE_NAME) (PROD) built & started!"
 	@echo "🌐 Available at (PROD): $(PROD_URL)"
 
 rebuild-prod:
 	@echo "🧱 Rebuilding $(SERVICE_NAME) (PROD) from scratch (no cache)..."
 	docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) build --no-cache
 	@echo "🚀 Starting $(SERVICE_NAME) (PROD)..."
-	docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) up -d
+	docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) up -d --force-recreate --wait --wait-timeout 60
 	@echo "✅ $(SERVICE_NAME) (PROD) rebuilt & started!"
 	@echo "🌐 Available at (PROD): $(PROD_URL)"
 
