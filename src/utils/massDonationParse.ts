@@ -21,6 +21,8 @@ export interface MassDonationRowIssue {
 export interface MassDonationParseResult {
   rows: ParsedDonationRow[];
   issues: MassDonationRowIssue[];
+  /** Rows with data but no NOMINAL; intentionally ignored. */
+  ignoredCount: number;
   templateError: string | null;
 }
 
@@ -89,6 +91,8 @@ export const parseDateCell = (value: unknown): Date | null => {
 
 const decodeRow = Schema.decodeUnknownSync(DonationImportRow);
 
+const donorKey = (value: string) => value.trim().toLowerCase();
+
 /**
  * Reads a filled template and splits its rows into valid ones and issues.
  * Invalid rows are reported to the user and never sent to the backend.
@@ -101,7 +105,12 @@ export const parseMassDonationFile = async (
   const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
   const firstSheetName = workbook.SheetNames[0];
   if (!firstSheetName) {
-    return { rows: [], issues: [], templateError: "File tidak memiliki sheet." };
+    return {
+      rows: [],
+      issues: [],
+      ignoredCount: 0,
+      templateError: "File tidak memiliki sheet.",
+    };
   }
 
   const sheet = workbook.Sheets[firstSheetName];
@@ -121,6 +130,7 @@ export const parseMassDonationFile = async (
     return {
       rows: [],
       issues: [],
+      ignoredCount: 0,
       templateError:
         "Header tidak ditemukan. Pastikan file menggunakan template donasi massal.",
     };
@@ -128,6 +138,8 @@ export const parseMassDonationFile = async (
 
   const header = (raw[headerIndex] ?? []).map(normalize);
   const donorCol = header.indexOf("DONOR_ID");
+  const kalengCol = header.indexOf("NO KALENG");
+  const nameCol = header.indexOf("NAMA DONATUR");
   const totalCol = header.indexOf("NOMINAL");
   const dateCol = header.indexOf("TANGGAL");
 
@@ -135,33 +147,88 @@ export const parseMassDonationFile = async (
     return {
       rows: [],
       issues: [],
+      ignoredCount: 0,
       templateError: "Kolom wajib (DONOR_ID, NOMINAL, TANGGAL) tidak lengkap.",
     };
   }
 
-  const donorsById = new Map(donors.map((donor) => [donor.id.toLowerCase(), donor]));
+  const donorsById = new Map<string, DonaturAPI>();
+  const donorsByKaleng = new Map<string, DonaturAPI[]>();
+
+  for (const donor of donors) {
+    donorsById.set(donorKey(donor.id), donor);
+    const key = donorKey(donor.kaleng);
+    if (!key) continue;
+    const matches = donorsByKaleng.get(key) ?? [];
+    matches.push(donor);
+    donorsByKaleng.set(key, matches);
+  }
+
   const rows: ParsedDonationRow[] = [];
   const issues: MassDonationRowIssue[] = [];
+  let ignoredCount = 0;
 
   for (let index = headerIndex + 1; index < raw.length; index++) {
     const cells = raw[index] ?? [];
     const donorId = cellText(cells[donorCol]);
+    const kaleng = kalengCol >= 0 ? cellText(cells[kalengCol]) : "";
+    const donorNameCell = nameCol >= 0 ? cellText(cells[nameCol]) : "";
     const totalCell = cells[totalCol];
     const dateCell = cells[dateCol];
+    const totalText = cellText(totalCell);
 
-    const isBlank =
-      donorId === "" && cellText(totalCell) === "" && cellText(dateCell) === "";
-    if (isBlank) continue;
+    const hasAnyData = cells.some((cell) => cellText(cell) !== "");
+    if (!hasAnyData) continue;
+
+    // The template pre-fills TANGGAL, so a row without NOMINAL is still
+    // intentionally ignored instead of being reported as invalid.
+    if (totalText === "") {
+      ignoredCount++;
+      continue;
+    }
 
     const rowNumber = index + 1;
-    const donor = donorId ? donorsById.get(donorId.toLowerCase()) : undefined;
-    const donorLabel = donor ? donor.name : donorId || "(kosong)";
+
+    let donor: DonaturAPI | undefined;
+    let donorError: string | null = null;
+
+    if (donorId) {
+      donor = donorsById.get(donorKey(donorId));
+    }
+
+    if (!donor && kaleng) {
+      const candidates = donorsByKaleng.get(donorKey(kaleng)) ?? [];
+      if (candidates.length === 1) {
+        donor = candidates[0];
+      } else if (candidates.length > 1) {
+        const nameMatch = candidates.find(
+          (candidate) =>
+            donorKey(candidate.name) === donorKey(donorNameCell),
+        );
+        if (nameMatch) {
+          donor = nameMatch;
+        } else {
+          donorError = "NO KALENG ambigu, gunakan DONOR_ID";
+        }
+      }
+    }
+
+    if (!donor && !donorError) {
+      if (!donorId && !kaleng) {
+        donorError = "Donatur tidak dikenal (DONOR_ID/NO KALENG kosong)";
+      } else if (donorId) {
+        donorError = "Donatur tidak dikenal atau bukan milik Anda";
+      } else {
+        donorError = "NO KALENG tidak ditemukan";
+      }
+    }
+
+    const donorLabel =
+      donor?.name || donorNameCell || kaleng || donorId || "(kosong)";
     const messages: string[] = [];
 
-    if (donorId === "") {
-      messages.push("DONOR_ID kosong");
-    } else if (!donor) {
-      messages.push("Donatur tidak dikenal atau bukan milik Anda");
+    if (donorError) {
+      messages.push(donorError);
     }
 
     const total = parseRupiah(totalCell);
@@ -176,14 +243,14 @@ export const parseMassDonationFile = async (
       messages.push("TANGGAL tidak valid");
     }
 
-    if (messages.length > 0 || total === null || date === null) {
+    if (!donor || messages.length > 0 || total === null || date === null) {
       issues.push({ rowNumber, donorLabel, messages });
       continue;
     }
 
     try {
       const decoded = decodeRow({
-        donor_id: donorId,
+        donor_id: donor.id,
         total,
         date_time: date.toISOString(),
       });
@@ -203,7 +270,7 @@ export const parseMassDonationFile = async (
     }
   }
 
-  return { rows, issues, templateError: null };
+  return { rows, issues, ignoredCount, templateError: null };
 };
 
 /** Maps parsed rows to the backend wire payload. */

@@ -108,9 +108,51 @@ describe("parseMassDonationFile", () => {
 
     expect(result.templateError).toBeNull();
     expect(result.rows).toHaveLength(2);
-    expect(result.issues).toHaveLength(2);
+    expect(result.issues).toHaveLength(1);
+    expect(result.ignoredCount).toBe(1);
     expect(result.rows[0].donorId).toBe(DONOR_A.id);
     expect(result.rows[0].dateTime).toBe("2026-01-15T00:00:00.000Z");
+  });
+
+  it("matches a copied visible row by NO KALENG when DONOR_ID is missing", async () => {
+    const file = buildWorkbookFile([
+      header,
+      ["", DONOR_A.kaleng, DONOR_A.name, 1, 2, 50_000, new Date("2026-01-15")],
+    ]);
+
+    const result = await parseMassDonationFile(file, [DONOR_A, DONOR_B]);
+
+    expect(result.issues).toHaveLength(0);
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].donorId).toBe(DONOR_A.id);
+    expect(result.rows[0].donorName).toBe(DONOR_A.name);
+  });
+
+  it("still reports a row with a nominal but no donor identifier", async () => {
+    const file = buildWorkbookFile([
+      header,
+      ["", "", "", 0, 0, 10_000, new Date("2026-01-15")],
+    ]);
+
+    const result = await parseMassDonationFile(file, [DONOR_A]);
+
+    expect(result.rows).toHaveLength(0);
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0].messages.join(" ")).toContain("Donatur tidak dikenal");
+  });
+
+  it("ignores prefilled-date rows without NOMINAL", async () => {
+    const file = buildWorkbookFile([
+      header,
+      [DONOR_A.id, DONOR_A.kaleng, DONOR_A.name, 1, 2, "", new Date("2026-01-15")],
+      [DONOR_B.id, DONOR_B.kaleng, DONOR_B.name, 3, 4, 25_000, new Date("2026-01-15")],
+    ]);
+
+    const result = await parseMassDonationFile(file, [DONOR_A, DONOR_B]);
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.issues).toHaveLength(0);
+    expect(result.ignoredCount).toBe(1);
   });
 
   it("flags a file without the expected header", async () => {

@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
@@ -19,6 +20,10 @@ import {
   donorListAtom,
   importDonationsAtom,
 } from "../../../atoms/massDonationAtoms";
+import {
+  getUserProfile,
+  type GetUserProfileResponse,
+} from "../../../services/UserService";
 import { downloadMassDonationTemplate } from "../../../utils/massDonationTemplate";
 import {
   parseMassDonationFile,
@@ -68,6 +73,39 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
   const [parseResult, setParseResult] = useState<MassDonationParseResult | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isPreparingTemplate, setIsPreparingTemplate] = useState(false);
+  const [profile, setProfile] = useState<GetUserProfileResponse | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !token) return;
+
+    let cancelled = false;
+    getUserProfile(token)
+      .then((data) => {
+        if (!cancelled) setProfile(data);
+      })
+      .catch(() => {
+        // Template metadata is optional; the download still works.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, token]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const bodyOverflow = document.body.style.overflow;
+    const htmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = bodyOverflow;
+      document.documentElement.style.overflow = htmlOverflow;
+    };
+  }, [isOpen]);
 
   const reset = () => {
     setFileName("");
@@ -87,12 +125,32 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
     navigate("/dashboard/donatur-management");
   };
 
-  const handleDownloadTemplate = () => {
+  const handleDownloadTemplate = async () => {
     if (donors.length === 0) {
       toast.error("Daftar donatur belum siap.");
       return;
     }
-    downloadMassDonationTemplate(donors);
+
+    setIsPreparingTemplate(true);
+    try {
+      let currentProfile = profile;
+      if (!currentProfile && token) {
+        try {
+          currentProfile = await getUserProfile(token);
+          setProfile(currentProfile);
+        } catch {
+          // Metadata is optional; use placeholders if the profile fails.
+        }
+      }
+
+      downloadMassDonationTemplate(donors, {
+        userName: currentProfile?.name,
+        subdistrict: currentProfile?.kecamatan,
+        village: currentProfile?.desa_kelurahan,
+      });
+    } finally {
+      setIsPreparingTemplate(false);
+    }
   };
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -131,22 +189,23 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
 
   const validCount = parseResult?.rows.length ?? 0;
   const issueCount = parseResult?.issues.length ?? 0;
+  const ignoredCount = parseResult?.ignoredCount ?? 0;
   const tooMany = validCount > MAX_ROWS;
   const canProceed = validCount > 0 && !tooMany && !isSubmitting;
   const showDonorGuard = donorsFailed || donorsLoading || donors.length === 0;
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={handleClose}
         >
           <motion.div
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl bg-white shadow-2xl"
+            className="w-full max-w-2xl max-h-[90vh] overflow-x-hidden overflow-y-auto rounded-xl bg-white shadow-2xl"
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -219,10 +278,18 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
                 </p>
                 <button
                   onClick={handleDownloadTemplate}
-                  disabled={donors.length === 0}
+                  disabled={donors.length === 0 || isPreparingTemplate}
                   className="flex items-center rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <FaDownload className="mr-2" /> Unduh Template
+                  {isPreparingTemplate ? (
+                    <>
+                      <FaSpinner className="mr-2 animate-spin" /> Menyiapkan...
+                    </>
+                  ) : (
+                    <>
+                      <FaDownload className="mr-2" /> Unduh Template
+                    </>
+                  )}
                 </button>
                 <p className="mt-2 text-xs text-gray-400">
                   {donors.length} donatur tersedia.
@@ -279,6 +346,11 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
                           <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
                             <FaExclamationTriangle className="mr-2" /> {issueCount} baris
                             dilewati
+                          </span>
+                        )}
+                        {ignoredCount > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-600">
+                            {ignoredCount} baris kosong diabaikan
                           </span>
                         )}
                       </div>
@@ -354,7 +426,8 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 };
 
