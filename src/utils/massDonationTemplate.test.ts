@@ -8,6 +8,7 @@ import {
   buildMassDonationTemplate,
   formatTemplateDateTime,
   TEMPLATE_DATE_FORMAT,
+  TEMPLATE_MAX_DATA_ROWS,
 } from "./massDonationTemplate";
 
 const DONOR_A: DonaturAPI = {
@@ -70,6 +71,12 @@ describe("buildMassDonationTemplate", () => {
     expect(worksheet["G6"]?.t).toBe("d");
     expect(worksheet["G5"]?.z).toBe(TEMPLATE_DATE_FORMAT);
     expect(worksheet["G6"]?.z).toBe(TEMPLATE_DATE_FORMAT);
+
+    expect(worksheet["G8"]?.t).toBe("z");
+    expect(worksheet["G8"]?.z).toBe(TEMPLATE_DATE_FORMAT);
+    expect(worksheet["G1004"]?.t).toBe("z");
+    expect(worksheet["G1004"]?.z).toBe(TEMPLATE_DATE_FORMAT);
+    expect(worksheet["!ref"]).toBe(`A1:G${4 + TEMPLATE_MAX_DATA_ROWS}`);
 
     expect(worksheet["!cols"]?.[0]?.hidden).toBe(true);
     expect(worksheet["!merges"]).toEqual(

@@ -21,6 +21,9 @@ export const TEMPLATE_HEADERS = [
 
 export const TEMPLATE_DATE_FORMAT = "dd/mm/yyyy hh:mm";
 
+/** Maximum rows accepted by the mass-import endpoint. */
+export const TEMPLATE_MAX_DATA_ROWS = 1000;
+
 export interface MassDonationTemplateMetadata {
   generatedAt?: Date;
   userName?: string;
@@ -106,13 +109,23 @@ export const buildMassDonationTemplate = (
     { hpt: 18 },
   ];
 
-  for (let index = 0; index < donors.length; index++) {
-    const cellAddress = XLSX.utils.encode_cell({ r: 4 + index, c: 6 });
+  const lastFormattedRowIndex =
+    3 + Math.max(donors.length, TEMPLATE_MAX_DATA_ROWS);
+
+  for (let row = 4; row <= lastFormattedRowIndex; row++) {
+    const cellAddress = XLSX.utils.encode_cell({ r: row, c: 6 });
     const cell = worksheet[cellAddress];
     if (cell) {
       cell.z = TEMPLATE_DATE_FORMAT;
+    } else {
+      worksheet[cellAddress] = { t: "z", z: TEMPLATE_DATE_FORMAT };
     }
   }
+
+  worksheet["!ref"] = XLSX.utils.encode_range({
+    s: { r: 0, c: 0 },
+    e: { r: lastFormattedRowIndex, c: 6 },
+  });
 
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, "Input Donasi");
