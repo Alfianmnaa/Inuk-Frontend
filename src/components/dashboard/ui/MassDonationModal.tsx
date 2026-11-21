@@ -273,8 +273,9 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
                   1. Unduh template
                 </p>
                 <p className="mb-3 text-xs text-gray-500">
-                  Template berisi daftar donatur Anda. Isi kolom NOMINAL dan
-                  TANGGAL, lalu simpan. Baris tanpa NOMINAL akan diabaikan.
+                  Template berisi daftar donatur Anda. TANGGAL sudah terisi
+                  otomatis; ubah jika perlu. Isi NOMINAL pada baris yang ingin
+                  diimpor. Baris tanpa NOMINAL akan diabaikan.
                 </p>
                 <button
                   onClick={handleDownloadTemplate}
@@ -302,8 +303,8 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
                   2. Unggah file yang sudah diisi
                 </p>
                 <p className="mb-3 text-xs text-gray-500">
-                  File divalidasi di perangkat Anda. Hanya baris valid yang akan
-                  dikirim.
+                  File divalidasi di perangkat Anda. Hanya baris yang siap
+                  diimpor yang akan dikirim.
                 </p>
                 <label className="flex cursor-pointer items-center rounded-lg border-2 border-dashed border-gray-300 px-4 py-3 text-sm text-gray-600 transition-colors hover:border-indigo-400 hover:text-indigo-600">
                   {isParsing ? (
@@ -340,17 +341,18 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
                     <>
                       <div className="flex flex-wrap gap-3">
                         <span className="inline-flex items-center rounded-full bg-green-50 px-3 py-1 text-sm font-medium text-green-700">
-                          <FaCheckCircle className="mr-2" /> {validCount} baris valid
+                          <FaCheckCircle className="mr-2" /> {validCount} baris siap
+                          diimpor
                         </span>
                         {issueCount > 0 && (
                           <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
                             <FaExclamationTriangle className="mr-2" /> {issueCount} baris
-                            dilewati
+                            bermasalah
                           </span>
                         )}
                         {ignoredCount > 0 && (
                           <span className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-600">
-                            {ignoredCount} baris kosong diabaikan
+                            {ignoredCount} baris tanpa NOMINAL
                           </span>
                         )}
                       </div>
@@ -365,7 +367,7 @@ const MassDonationModal: React.FC<MassDonationModalProps> = ({
                       {issueCount > 0 && (
                         <div className="max-h-40 overflow-y-auto rounded-lg border border-amber-200 bg-amber-50 p-3">
                           <p className="mb-2 text-xs font-semibold text-amber-800">
-                            Baris yang dilewati:
+                            Baris bermasalah:
                           </p>
                           <ul className="space-y-1 text-xs text-amber-800">
                             {parseResult.issues.slice(0, 15).map((issue) => (
