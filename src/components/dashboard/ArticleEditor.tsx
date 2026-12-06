@@ -96,8 +96,8 @@ const ArticleEditor: React.FC = () => {
   const loadArticle = async (slug: string) => {
     try {
       setLoading(true);
-      // Get article using slug
-      const article = await getArticleFromSlug(slug);
+      // Get article using slug (token lets superadmins load drafts)
+      const article = await getArticleFromSlug(slug, token ?? undefined);
       
       // Store the article data
       setArticleData(article);
