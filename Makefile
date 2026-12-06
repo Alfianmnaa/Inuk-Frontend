@@ -16,6 +16,17 @@ ENV_DEV := .env.dev
 ENV_STAGING := .env.staging
 ENV_PROD := .env.prod
 
+# Image names per environment (must match image: field in each compose file)
+APP_IMAGE_DEV     := inuk-client-dev
+APP_IMAGE_STAGING := inuk-client-staging
+APP_IMAGE_PROD    := inuk-client-prod
+
+# Git SHA for rollback tagging (falls back to 'no-git' if not in a repo)
+GIT_SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo "no-git")
+
+# How many builds to keep for rollback (oldest beyond this are removed)
+KEEP_BUILDS := 4
+
 # Get Domain
 ifeq ($(OS),Windows_NT)
     SHELL := cmd.exe
@@ -70,8 +81,12 @@ up-build-dev:
 rebuild-dev:
 	@echo "🧱 Rebuilding $(SERVICE_NAME) (DEV) from scratch (no cache)..."
 	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) build --no-cache
+	@echo "🏷️  Tagging new image as $(APP_IMAGE_DEV):$(GIT_SHA)..."
+	@docker tag $(APP_IMAGE_DEV):latest $(APP_IMAGE_DEV):$(GIT_SHA)
 	@echo "🚀 Starting $(SERVICE_NAME) (DEV)..."
 	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) up -d --force-recreate
+	@echo "🧹 Cleaning up old builds (keeping newest $(KEEP_BUILDS))..."
+	@./scripts/cleanup.sh $(APP_IMAGE_DEV) $(KEEP_BUILDS)
 	@echo "✅ $(SERVICE_NAME) (DEV) rebuilt & started!"
 	@echo "🌐 Available at (DEV): $(DEV_URL)"
 
@@ -97,6 +112,10 @@ clean-dev:
 	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) down --rmi all -v --remove-orphans
 	@echo "✅ $(SERVICE_NAME) (DEV) cleaned completely."
 
+cleanup-dev:
+	@echo "🧹 Cleaning up old $(APP_IMAGE_DEV) builds (keeping newest $(KEEP_BUILDS))..."
+	@./scripts/cleanup.sh $(APP_IMAGE_DEV) $(KEEP_BUILDS)
+
 logs-dev:
 	@echo "📜 Logs for $(SERVICE_NAME) (DEV)..."
 	docker compose -f $(COMPOSE_DEV) --env-file $(ENV_DEV) logs -f
@@ -121,10 +140,30 @@ up-build-staging:
 rebuild-staging:
 	@echo "🧱 Rebuilding $(SERVICE_NAME) (STAGING) from scratch (no cache)..."
 	docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) build --no-cache
+	@echo "🏷️  Tagging new image as $(APP_IMAGE_STAGING):$(GIT_SHA)..."
+	@docker tag $(APP_IMAGE_STAGING):latest $(APP_IMAGE_STAGING):$(GIT_SHA)
 	@echo "🚀 Starting $(SERVICE_NAME) (STAGING)..."
 	docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) up -d --force-recreate --wait --wait-timeout 60
+	@echo "🧹 Cleaning up old builds (keeping newest $(KEEP_BUILDS))..."
+	@./scripts/cleanup.sh $(APP_IMAGE_STAGING) $(KEEP_BUILDS)
 	@echo "✅ $(SERVICE_NAME) (STAGING) rebuilt & started!"
 	@echo "🌐 Available at (STAGING): $(STAGING_URL)"
+
+# Usage:
+#   make rollback-staging          -> list available builds
+#   make rollback-staging SHA=abc1234  -> rollback to specific build
+rollback-staging:
+	@if [ -z "$(SHA)" ]; then \
+		echo "📋 Available builds for $(APP_IMAGE_STAGING):"; \
+		docker images $(APP_IMAGE_STAGING) --format "  Tag: {{.Tag}}  |  Created: {{.CreatedAt}}  |  ID: {{.ID}}" | grep -v "latest" || true; \
+		echo ""; \
+		echo "Usage: make rollback-staging SHA=<tag>"; \
+	else \
+		echo "🔁 Rolling back $(APP_IMAGE_STAGING) to $(SHA)..."; \
+		docker tag $(APP_IMAGE_STAGING):$(SHA) $(APP_IMAGE_STAGING):latest; \
+		docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) up -d --no-build --force-recreate --wait --wait-timeout 60; \
+		echo "✅ $(SERVICE_NAME) (STAGING) rolled back to $(SHA)."; \
+	fi
 
 down-staging:
 	@echo "🛑 Stopping $(SERVICE_NAME) (STAGING)..."
@@ -140,6 +179,10 @@ clean-staging:
 	@echo "🔥 Cleaning $(SERVICE_NAME) (STAGING) completely..."
 	docker compose -f $(COMPOSE_STAGING) --env-file $(ENV_STAGING) down --rmi all -v --remove-orphans
 	@echo "✅ $(SERVICE_NAME) (STAGING) cleaned completely."
+
+cleanup-staging:
+	@echo "🧹 Cleaning up old $(APP_IMAGE_STAGING) builds (keeping newest $(KEEP_BUILDS))..."
+	@./scripts/cleanup.sh $(APP_IMAGE_STAGING) $(KEEP_BUILDS)
 
 logs-staging:
 	@echo "📜 Logs for $(SERVICE_NAME) (STAGING)..."
@@ -165,10 +208,30 @@ up-build-prod:
 rebuild-prod:
 	@echo "🧱 Rebuilding $(SERVICE_NAME) (PROD) from scratch (no cache)..."
 	docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) build --no-cache
+	@echo "🏷️  Tagging new image as $(APP_IMAGE_PROD):$(GIT_SHA)..."
+	@docker tag $(APP_IMAGE_PROD):latest $(APP_IMAGE_PROD):$(GIT_SHA)
 	@echo "🚀 Starting $(SERVICE_NAME) (PROD)..."
 	docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) up -d --force-recreate --wait --wait-timeout 60
+	@echo "🧹 Cleaning up old builds (keeping newest $(KEEP_BUILDS))..."
+	@./scripts/cleanup.sh $(APP_IMAGE_PROD) $(KEEP_BUILDS)
 	@echo "✅ $(SERVICE_NAME) (PROD) rebuilt & started!"
 	@echo "🌐 Available at (PROD): $(PROD_URL)"
+
+# Usage:
+#   make rollback-prod          -> list available builds
+#   make rollback-prod SHA=abc1234  -> rollback to specific build
+rollback-prod:
+	@if [ -z "$(SHA)" ]; then \
+		echo "📋 Available builds for $(APP_IMAGE_PROD):"; \
+		docker images $(APP_IMAGE_PROD) --format "  Tag: {{.Tag}}  |  Created: {{.CreatedAt}}  |  ID: {{.ID}}" | grep -v "latest" || true; \
+		echo ""; \
+		echo "Usage: make rollback-prod SHA=<tag>"; \
+	else \
+		echo "🔁 Rolling back $(APP_IMAGE_PROD) to $(SHA)..."; \
+		docker tag $(APP_IMAGE_PROD):$(SHA) $(APP_IMAGE_PROD):latest; \
+		docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) up -d --no-build --force-recreate --wait --wait-timeout 60; \
+		echo "✅ $(SERVICE_NAME) (PROD) rolled back to $(SHA)."; \
+	fi
 
 down-prod:
 	@echo "🛑 Stopping $(SERVICE_NAME) (PROD)..."
@@ -184,6 +247,10 @@ clean-prod:
 	@echo "🔥 Cleaning $(SERVICE_NAME) (PROD) completely..."
 	docker compose -f $(COMPOSE_PROD) --env-file $(ENV_PROD) down --rmi all -v --remove-orphans
 	@echo "✅ $(SERVICE_NAME) (PROD) cleaned completely."
+
+cleanup-prod:
+	@echo "🧹 Cleaning up old $(APP_IMAGE_PROD) builds (keeping newest $(KEEP_BUILDS))..."
+	@./scripts/cleanup.sh $(APP_IMAGE_PROD) $(KEEP_BUILDS)
 
 logs-prod:
 	@echo "📜 Logs for $(SERVICE_NAME) (PROD)..."
@@ -248,7 +315,14 @@ help:
 	@echo "  make down-dev / down-staging / down-prod           -> Stop containers"
 	@echo "  make reset-dev / reset-staging / reset-prod        -> Down + remove volumes"
 	@echo "  make clean-dev / clean-staging / clean-prod        -> Remove images + volumes"
+	@echo "  make cleanup-dev / cleanup-staging / cleanup-prod  -> Keep newest $(KEEP_BUILDS) builds"
 	@echo "  make logs-dev / logs-staging / logs-prod           -> Follow logs"
+	@echo ""
+	@echo "🔁 Rollback (STAGING & PROD only):"
+	@echo "  make rollback-staging                       -> List available builds"
+	@echo "  make rollback-staging SHA=<sha>             -> Rollback to specific build"
+	@echo "  make rollback-prod                          -> List available builds"
+	@echo "  make rollback-prod SHA=<sha>                -> Rollback to specific build"
 	@echo ""
 	@echo "Local Dev Mode:"
 	@echo "  make install             Install npm dependencies"
@@ -264,3 +338,7 @@ help:
 	@echo ""
 	@echo "ℹ️ Notes:"
 	@echo "  - 🔄 up-build-dev -> Builds containers with cache before starting (only for DEV)"
+	@echo "  - rebuild-* tags the new image with git SHA after building it"
+	@echo "  - cleanup-* keeps newest $(KEEP_BUILDS) builds (change KEEP_BUILDS variable to adjust)"
+	@echo "  - DRY_RUN=1 make cleanup-prod previews removals without deleting anything"
+	@echo "  - PRUNE_DANGLING=1 make cleanup-prod also runs 'docker image prune -f'"
