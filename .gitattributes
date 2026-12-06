@@ -1,3 +1,5 @@
+* text=auto eol=lf
+
 # Keep scripts, container config and env templates on LF so they work inside
 # Linux containers regardless of the host OS.
 *.sh text eol=lf
@@ -5,3 +7,15 @@ Dockerfile* text eol=lf
 compose*.yml text eol=lf
 compose*.yaml text eol=lf
 .env* text eol=lf
+
+# Binary assets: never normalise
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.ico  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary
+*.pdf  binary
