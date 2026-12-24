@@ -1,5 +1,15 @@
 import axios from "axios";
 
+export class ApiError extends Error {
+  code?: string;
+
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.code = code;
+  }
+}
+
 const VITE_API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 const getAuthHeaders = (token: string) => ({
@@ -52,10 +62,11 @@ export const changeOwnPassword = async (
     );
   } catch (error) {
     if (axios.isAxiosError(error) && error.response) {
-      throw new Error(
+      throw new ApiError(
         error.response.data?.message ||
           error.response.data?.error ||
-          "Gagal mengubah kata sandi."
+          "Gagal mengubah kata sandi.",
+        error.response.data?.error
       );
     }
     throw new Error("Terjadi kesalahan jaringan.");

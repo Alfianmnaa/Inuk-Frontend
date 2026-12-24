@@ -30,18 +30,18 @@ export default function UploadImageModal({
       setFile(selected);
       setError("");
     } else {
-      setError("Invalid file type or size > 10MB.");
+      setError("Tipe file tidak valid atau ukuran lebih dari 10 MB.");
     }
   };
 
   const handleUpload = async () => {
     if (!file) {
-      setError("Please select an image.");
+      setError("Pilih gambar terlebih dahulu.");
       return;
     }
 
     if (!token) {
-      setError("Authentication required. Please log in.");
+      setError("Autentikasi diperlukan. Silakan masuk kembali.");
       return;
     }
 
@@ -63,7 +63,7 @@ export default function UploadImageModal({
     } catch (err: unknown) {
       console.error("Upload error:", err);
       
-      let msg = "Upload failed.";
+      let msg = "Gagal mengunggah gambar.";
       
       if (err instanceof Error) {
         msg = err.message;
@@ -73,11 +73,11 @@ export default function UploadImageModal({
           if (response?.data?.error) {
             msg = response.data.error;
           } else if (response?.status === 401) {
-            msg = "Authentication failed. Please log in again.";
+            msg = "Autentikasi gagal. Silakan masuk kembali.";
           } else if (response?.status === 413) {
-            msg = "File too large. Maximum size is 10MB.";
+            msg = "Ukuran file terlalu besar. Maksimal 10 MB.";
           } else if (response?.statusText) {
-            msg = `Upload failed: ${response.statusText}`;
+            msg = `Gagal mengunggah gambar: ${response.statusText}`;
           }
         } else if ("message" in err) {
           msg = String((err as { message: unknown }).message);
