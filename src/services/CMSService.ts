@@ -135,10 +135,12 @@ export const getArticles = async (
 };
 
 export const getArticleFromSlug = async (
-  slug: string
+  slug: string,
+  token?: string
 ): Promise<GetArticleFromSlugResponse> => {
   const response = await axios.get<GetArticleFromSlugResponse>(
-    `${VITE_API_URL}/articles/${slug}`
+    `${VITE_API_URL}/articles/${slug}`,
+    token ? getAuthHeaders(token) : undefined
   );
   return response.data;
 };

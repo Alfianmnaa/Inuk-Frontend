@@ -1,12 +1,13 @@
 services:
   client-staging:
+    image: inuk-client-staging
     build:
       context: .
       dockerfile: Dockerfile
       target: prod
       args:
         VITE_API_URL: ${VITE_API_URL}
-    container_name: inuk-client-prod
+    container_name: inuk-client-staging
     env_file: .env.staging
     environment:
       - CLIENT_DOMAIN=${CLIENT_DOMAIN}
