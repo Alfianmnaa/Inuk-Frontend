@@ -63,9 +63,9 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
       setTimeout(() => onPasswordChanged(), 1200);
     } catch (error: any) {
       const msg: string = error.message ?? "";
-      if (msg.toLowerCase().includes("current") || msg.toLowerCase().includes("incorrect") || msg.toLowerCase().includes("invalid")) {
+      if (error.code === "invalid_credentials") {
         toast.error("Kata sandi saat ini salah.");
-      } else if (msg.toLowerCase().includes("same")) {
+      } else if (error.code === "same_password") {
         toast.error("Kata sandi baru harus berbeda dari kata sandi saat ini.");
       } else {
         toast.error(msg || "Gagal mengubah kata sandi.");

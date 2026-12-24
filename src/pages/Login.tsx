@@ -62,20 +62,23 @@ const Login: React.FC = () => {
         await attemptLogin("/login", "user");
         success = true;
       } catch (error: any) {
-        finalError = error.response?.data?.message || error.response?.data?.error || finalError;
+        const errorCode = error.response?.data?.error;
+        finalError = error.response?.data?.message || errorCode || finalError;
 
-        if (finalError.includes("Invalid password") || finalError.includes("invalid_credentials")) {
+        if (errorCode === "invalid_credentials") {
           try {
             await attemptLogin("/admin/login", "admin");
             success = true;
           } catch (adminError: any) {
-              finalError = adminError.response?.data?.message || adminError.response?.data?.error || finalError;
-              if (finalError.includes("Invalid password") || finalError.includes("invalid_credentials")) {
+              const adminErrorCode = adminError.response?.data?.error;
+              finalError = adminError.response?.data?.message || adminErrorCode || finalError;
+              if (adminErrorCode === "invalid_credentials") {
                 try {
                   await attemptLogin("/superadmin/login", "superadmin");
                   success = true;
-                } catch (adminError: any) {
-                  finalError = adminError.response?.data?.message || adminError.response?.data?.error || finalError;
+                } catch (superadminError: any) {
+                  const superadminErrorCode = superadminError.response?.data?.error;
+                  finalError = superadminError.response?.data?.message || superadminErrorCode || finalError;
                 }
               }
           }

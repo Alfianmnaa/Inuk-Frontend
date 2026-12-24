@@ -248,7 +248,7 @@ const ArticleEditor: React.FC = () => {
     setError("");
 
     if (!token) {
-      setError("Authentication required. Please log in.");
+      setError("Autentikasi diperlukan. Silakan masuk kembali.");
       setSubmitting(false);
       return;
     }

@@ -145,7 +145,7 @@ export const getDonationRecap = async (subdistrict?: string, village?: string, y
     };
   } catch (error) {
     console.error("Failed to fetch donation recap:", error);
-    throw new Error("Unable to fetch donation recap data.");
+    throw new Error("Gagal mengambil data rekap donasi.");
   }
 };
 
