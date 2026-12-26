@@ -68,6 +68,11 @@ export function DonationRecapTable({
     0,
   );
 
+  const visibleTotalDonation = visibleRows.reduce(
+    (sum, row) => sum + (Number.isFinite(row.totalDonation) ? row.totalDonation : 0),
+    0,
+  );
+
   const rowInteractive = isOverview && onSelectKecamatan !== undefined;
 
   const handleRowClick = (name: string) => {
@@ -83,8 +88,7 @@ export function DonationRecapTable({
       ? `Tidak ada desa yang cocok dengan "${trimmedSearch}" di kecamatan ini.`
       : "Belum ada data desa untuk ditampilkan.";
 
-  const totalPercentage =
-    safeGrandTotal > 0 ? formatPercentage(100, 1) : formatPercentage(0, 1);
+  const totalPercentage = formatShare(visibleTotalDonation, safeGrandTotal, 1);
 
   const tableHint = isOverview
     ? rowInteractive
@@ -194,7 +198,7 @@ export function DonationRecapTable({
                   {formatNumber(visibleTotalDonor)}
                 </td>
                 <td className={`${totalCellClassName} text-right`}>
-                  {formatRupiah(safeGrandTotal)}
+                  {formatRupiah(visibleTotalDonation)}
                 </td>
                 <td className={`${totalCellClassName} text-right`}>
                   {totalPercentage}
