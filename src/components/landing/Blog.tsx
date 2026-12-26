@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion, useMotionValue, useAnimation } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { FaChevronLeft, FaChevronRight, FaCalendarAlt } from "react-icons/fa";
-import { getArticles, type GetArticlesResponse } from "../../services/CMSService";
 import { Link } from "react-router-dom";
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
+import { publicArticlesAtom } from "../../atoms/landingAtoms";
 
 const sectionVariants: Variants = {
   hidden: { opacity: 0, y: 50 },
@@ -15,41 +17,22 @@ const sectionVariants: Variants = {
 };
 
 const Blog: React.FC = () => {
-  const [articles, setArticles] = useState<GetArticlesResponse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const articlesResult = useAtomValue(publicArticlesAtom);
+  const loading =
+    !AsyncResult.isSuccess(articlesResult) && !AsyncResult.isFailure(articlesResult);
+  const fetchedArticles = AsyncResult.isSuccess(articlesResult)
+    ? articlesResult.value
+    : [];
+  const articles = useMemo(() => {
+    const limitedArticles = fetchedArticles.slice(0, 10);
+    return limitedArticles.length > 3
+      ? [...limitedArticles, ...limitedArticles, ...limitedArticles]
+      : limitedArticles;
+  }, [fetchedArticles]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const carouselRef = useRef<HTMLDivElement>(null);
   const controls = useAnimation();
   const x = useMotionValue(0);
-
-  useEffect(() => {
-    const fetchArticles = async () => {
-      try {
-        setLoading(true);
-        
-        // Fetch articles without token - API will return pinned and published by default
-        const fetchedArticles = await getArticles();
-        
-        // Limit to first 10 articles
-        const limitedArticles = fetchedArticles.slice(0, 10);
-        
-        // Only duplicate for infinite scroll if there are more than 3 articles
-        if (limitedArticles.length > 3) {
-          const duplicated = [...limitedArticles, ...limitedArticles, ...limitedArticles];
-          setArticles(duplicated);
-        } else {
-          setArticles(limitedArticles);
-        }
-      } catch (error) {
-        console.error("Failed to fetch articles:", error);
-        setArticles([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchArticles();
-  }, []);
 
   const getVisibleCards = () => (window.innerWidth >= 768 ? 3 : 1);
   const getCardWidth = () => {
@@ -219,9 +202,9 @@ const Blog: React.FC = () => {
                 <motion.div key={`${article.id}-${index}`} className="p-4 shrink-0 w-full md:w-1/3">
                   <div className="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden flex flex-col h-full">
                     <div className="relative h-56 w-full overflow-hidden bg-gray-100">
-                      <img 
-                        src={article.header_image_url} 
-                        alt={article.header_image_alt} 
+                      <img
+                        src={article.header_image_url ?? undefined}
+                        alt={article.header_image_alt ?? undefined}
                         className="w-full h-full object-cover"
                         onError={(e) => {
                           e.currentTarget.src = "https://via.placeholder.com/400x300?text=No+Image";

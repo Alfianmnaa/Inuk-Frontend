@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
 import {
   FaChartBar,
   FaTable,
@@ -10,11 +12,10 @@ import {
 import { BiChevronDown } from "react-icons/bi";
 import DonationChart from "../../utils/DonationChart";
 import {
-  getInfaqsRecapYears,
-  getInfaqsRecapPasarans,
-  getInfaqsRecap,
-  type InfaqsRecapResponse,
-} from "../../services/InfaqService";
+  infaqRecapAtom,
+  infaqRecapPasaransAtom,
+  infaqRecapYearsAtom,
+} from "../../atoms/landingAtoms";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -70,136 +71,39 @@ const itemVariants = {
 
 const RekapInfaq: React.FC = () => {
   const currentDate = new Date();
+  const currentYear = currentDate.getFullYear();
 
-  // ── Data state ──────────────────────────────────────────────────────────────
-  const [recapData, setRecapData] = useState<InfaqsRecapResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // ── Filter state ─────────────────────────────────────────────────────────────
-  const [availableYears, setAvailableYears] = useState<number[]>([]);
-  const [availablePasarans, setAvailablePasarans] = useState<string[]>([]);
-  const [isLoadingYears, setIsLoadingYears] = useState(true);
-  const [isLoadingPasarans, setIsLoadingPasarans] = useState(false);
-
-  const [selectedYear, setSelectedYear] = useState<number>(currentDate.getFullYear());
-  // Default to full-year view ("YYYY" format)
-  const [selectedPasaran, setSelectedPasaran] = useState<string>(
-    String(currentDate.getFullYear())
-  );
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedPasaran, setSelectedPasaran] = useState<string>(String(currentYear));
   const [selectedKecamatan, setSelectedKecamatan] = useState<string>("");
 
-  // ── Fetch available years (once on mount) ────────────────────────────────────
+  const yearsResult = useAtomValue(infaqRecapYearsAtom);
+  const pasaransResult = useAtomValue(infaqRecapPasaransAtom(selectedYear));
+  const recapResult = useAtomValue(infaqRecapAtom(selectedPasaran));
+
+  const availableYears = AsyncResult.isSuccess(yearsResult) ? yearsResult.value : [];
+  const availablePasarans = AsyncResult.isSuccess(pasaransResult)
+    ? pasaransResult.value
+    : [];
+  const isLoadingYears =
+    !AsyncResult.isSuccess(yearsResult) && !AsyncResult.isFailure(yearsResult);
+  const isLoadingPasarans =
+    !AsyncResult.isSuccess(pasaransResult) && !AsyncResult.isFailure(pasaransResult);
+  const isLoading =
+    !AsyncResult.isSuccess(recapResult) && !AsyncResult.isFailure(recapResult);
+  const recapData = AsyncResult.isSuccess(recapResult) ? recapResult.value : null;
+
   useEffect(() => {
-    const fetchYears = async () => {
-      const cacheKey = "inuk_infaq_recap_years";
-      const cached = sessionStorage.getItem(cacheKey);
-
-      if (cached) {
-        const years = JSON.parse(cached) as number[];
-        setAvailableYears(years);
-        if (years.length > 0 && !years.includes(currentDate.getFullYear())) {
-          setSelectedYear(years[0]);
-          setSelectedPasaran(String(years[0]));
-        }
-        setIsLoadingYears(false);
-        return;
-      }
-
-      try {
-        const years = await getInfaqsRecapYears();
-        if (years.length === 0) {
-          setAvailableYears([currentDate.getFullYear()]);
-        } else {
-          setAvailableYears(years);
-          sessionStorage.setItem(cacheKey, JSON.stringify(years));
-          if (!years.includes(currentDate.getFullYear())) {
-            setSelectedYear(years[0]);
-            setSelectedPasaran(String(years[0]));
-          }
-        }
-      } catch (error) {
-        console.error("Error fetching infaq recap years:", error);
-        setAvailableYears([currentDate.getFullYear()]);
-      } finally {
-        setIsLoadingYears(false);
-      }
-    };
-
-    fetchYears();
-  }, []);
-
-  // ── Fetch available pasarans (when year changes) ──────────────────────────────
-  // NOTE: do NOT set selectedPasaran here — that belongs in the year onChange
-  // handler. Setting state synchronously inside a useEffect body causes React 18
-  // Strict Mode to overwrite user selections on the second effect invocation.
-  useEffect(() => {
-    if (!selectedYear) return;
-
-    const fetchPasarans = async () => {
-      const cacheKey = `inuk_infaq_recap_pasarans_${selectedYear}`;
-      const cached = sessionStorage.getItem(cacheKey);
-
-      if (cached) {
-        setAvailablePasarans(JSON.parse(cached) as string[]);
-        return;
-      }
-
-      setIsLoadingPasarans(true);
-      try {
-        const dates = await getInfaqsRecapPasarans(selectedYear);
-        setAvailablePasarans(dates);
-        if (dates.length > 0) {
-          sessionStorage.setItem(cacheKey, JSON.stringify(dates));
-        }
-      } catch (error) {
-        console.error(`Error fetching pasarans for year ${selectedYear}:`, error);
-        setAvailablePasarans([]);
-      } finally {
-        setIsLoadingPasarans(false);
-      }
-    };
-
-    fetchPasarans();
-  }, [selectedYear]);
-
-  // ── Fetch recap data (when pasaran changes) ──────────────────────────────────
-  useEffect(() => {
-    if (!selectedPasaran) {
-      setRecapData(null);
-      setIsLoading(false);
-      return;
+    if (!AsyncResult.isSuccess(yearsResult) || yearsResult.value.length === 0) return;
+    if (!yearsResult.value.includes(currentYear)) {
+      const fallbackYear = yearsResult.value[0];
+      setSelectedYear(fallbackYear);
+      setSelectedPasaran(String(fallbackYear));
     }
+  }, [currentYear, yearsResult]);
 
-    // AbortController cancels the in-flight request if pasaran changes again
-    // before the previous fetch completes, preventing stale data from
-    // overwriting a newer selection's result.
-    const controller = new AbortController();
-
-    setIsLoading(true);
-    setSelectedKecamatan(""); // reset filter before fetch, not inside async callback
-
-    const fetchData = async () => {
-      try {
-        const data = await getInfaqsRecap(selectedPasaran);
-        if (!controller.signal.aborted) {
-          setRecapData(data);
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          console.error("Failed to fetch infaq recap data:", error);
-          setRecapData(null);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    fetchData();
-
-    return () => controller.abort();
-
+  useEffect(() => {
+    setSelectedKecamatan("");
   }, [selectedPasaran]);
 
   // ── Derived values ────────────────────────────────────────────────────────────
