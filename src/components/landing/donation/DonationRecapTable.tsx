@@ -107,7 +107,7 @@ export function DonationRecapTable({
       </div>
 
       <div className="max-h-[357px] overflow-auto rounded-lg border border-gray-200">
-        <table className="w-full min-w-[681px] border-separate border-spacing-0 text-sm min-[1360px]:min-w-0">
+        <table className="w-full min-w-[681px] border-separate border-spacing-0 text-sm min-[1200px]:min-w-0">
           <caption className="sr-only">
             {isOverview ? "Rekap donasi per kecamatan" : "Rekap donasi per desa dan kelurahan"}
           </caption>
