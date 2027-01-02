@@ -213,12 +213,12 @@ const RekapDonasi: React.FC = () => {
           </>
         ) : (
           <motion.div
-            className="mt-8 grid grid-cols-1 gap-6 min-[1200px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] min-[1200px]:items-stretch"
+            className="mt-8 grid grid-cols-1 gap-6 min-[960px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] min-[960px]:items-stretch"
             variants={sectionVariants}
           >
-            <div className="min-w-0 max-[1199px]:order-2 min-[1200px]:order-1">
+            <div className="w-full min-w-0 max-[959px]:order-2 min-[960px]:order-1 min-[640px]:max-[959px]:mx-auto min-[640px]:max-[959px]:max-w-2xl">
               <div className="rounded-xl border border-gray-200 bg-white px-4 pb-4 pt-[18px] shadow-lg sm:px-6 sm:pb-6">
-                <div className="mb-[18px] flex min-h-7 flex-wrap items-center justify-between gap-3 min-[1200px]:h-7 min-[1200px]:flex-nowrap">
+                <div className="mb-[18px] flex min-h-7 flex-wrap items-center justify-between gap-3 min-[960px]:h-7 min-[960px]:flex-nowrap">
                   <nav aria-label="Breadcrumb peta" className="flex min-w-0 items-center gap-2">
                     {isDetail && (
                       <button
@@ -257,7 +257,7 @@ const RekapDonasi: React.FC = () => {
                 </div>
 
                 {isLoadingRecap ? (
-                  <div className="flex min-h-80 flex-col items-center justify-center rounded-xl bg-gray-50 p-8 text-center min-[1200px]:aspect-[580/948]">
+                  <div className="flex min-h-80 flex-col items-center justify-center rounded-xl bg-gray-50 p-8 text-center min-[960px]:aspect-[580/948]">
                     <FaSpinner
                       className="mb-3 animate-spin text-primary motion-reduce:animate-none"
                       size={28}
@@ -280,9 +280,9 @@ const RekapDonasi: React.FC = () => {
               </div>
             </div>
 
-            <div className="contents min-[1200px]:order-2 min-[1200px]:flex min-[1200px]:h-full min-[1200px]:min-w-0 min-[1200px]:flex-col">
-              <div className="min-w-0 max-[1199px]:order-1">{filters}</div>
-              <div className="min-w-0 max-[1199px]:order-3 min-[1200px]:mt-[18px]">
+            <div className="contents min-[960px]:order-2 min-[960px]:flex min-[960px]:h-full min-[960px]:min-w-0 min-[960px]:flex-col">
+              <div className="min-w-0 max-[959px]:order-1">{filters}</div>
+              <div className="min-w-0 max-[959px]:order-3 min-[960px]:mt-[18px]">
                 {isLoadingRecap ? (
                   <div
                     aria-hidden="true"
@@ -292,7 +292,7 @@ const RekapDonasi: React.FC = () => {
                   <MapLegend scale={mapScale} metric="donation" />
                 )}
               </div>
-              <div className="min-w-0 max-[1199px]:order-5 min-[1200px]:mt-[45px]">
+              <div className="min-w-0 max-[959px]:order-5 min-[960px]:mt-[45px]">
                 <DonationRecapTable
                   level={isDetail ? "kecamatan" : "overview"}
                   rows={tableRows}
@@ -301,7 +301,7 @@ const RekapDonasi: React.FC = () => {
                   onSelectKecamatan={isDetail ? undefined : selectKecamatan}
                 />
               </div>
-              <div className="min-w-0 max-[1199px]:order-4 min-[1200px]:mb-5 min-[1200px]:mt-auto min-[1200px]:pl-1">
+              <div className="min-w-0 max-[959px]:order-4 min-[960px]:mb-5 min-[960px]:mt-auto min-[960px]:pl-1">
                 <p className="text-xs leading-relaxed" style={{ color: mapPalette.mutedLabel }}>
                   Sumber batas wilayah: Badan Informasi Geospasial (BIG). Batas indikatif, bukan
                   referensi hukum.

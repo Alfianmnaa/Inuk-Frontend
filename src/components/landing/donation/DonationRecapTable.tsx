@@ -38,13 +38,13 @@ const formatShare = (value: number, total: number, fractionDigits: number) => {
 };
 
 const headerCellClassName =
-  "sticky top-0 z-10 whitespace-nowrap border-b border-primary/20 bg-[#E6FAF4] px-4 py-3 text-xs font-semibold uppercase tracking-wide leading-4 text-gray-700";
+  "sticky top-0 z-10 whitespace-nowrap border-b border-primary/20 bg-[#E6FAF4] px-4 py-3 text-xs font-semibold uppercase tracking-wide leading-4 text-gray-700 min-[960px]:px-2 min-[1024px]:px-3 min-[1200px]:px-4";
 
 const bodyCellClassName =
-  "whitespace-nowrap border-b border-gray-100 px-4 py-3 text-sm leading-5";
+  "whitespace-nowrap border-b border-gray-100 px-4 py-3 text-sm leading-5 min-[960px]:px-2 min-[1024px]:px-3 min-[1200px]:px-4";
 
 const totalCellClassName =
-  "sticky bottom-0 z-10 whitespace-nowrap bg-[#CFF5E8] px-4 py-3 text-sm font-bold leading-5 tabular-nums text-gray-900";
+  "sticky bottom-0 z-10 whitespace-nowrap bg-[#CFF5E8] px-4 py-3 text-sm font-bold leading-5 tabular-nums text-gray-900 min-[960px]:px-2 min-[1024px]:px-3 min-[1200px]:px-4";
 
 export function DonationRecapTable({
   level,
@@ -107,7 +107,7 @@ export function DonationRecapTable({
       </div>
 
       <div className="max-h-[357px] overflow-auto rounded-lg border border-gray-200">
-        <table className="w-full min-w-[681px] border-separate border-spacing-0 text-sm min-[1200px]:min-w-0">
+        <table className="w-full min-w-[681px] border-separate border-spacing-0 text-sm min-[960px]:min-w-0">
           <caption className="sr-only">
             {isOverview ? "Rekap donasi per kecamatan" : "Rekap donasi per desa dan kelurahan"}
           </caption>
